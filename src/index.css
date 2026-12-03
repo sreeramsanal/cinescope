@@ -1,0 +1,253 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   CINESCOPE DUAL DESIGN SYSTEM
+   Dark:  CineScope Cinematic Prestige (#111318 obsidian, #f59e0b marquee gold)
+   Light: CineScope Archival Light (#fff8f5 archival vellum, #b45309 bronze)
+   ========================================================================== */
+
+:root {
+  /* Light Theme: CineScope Archival Light */
+  --cs-surface: #fff8f5;
+  --cs-surface-dim: #e0d8d5;
+  --cs-surface-bright: #fff8f5;
+  --cs-surface-container-lowest: #ffffff;
+  --cs-surface-container-low: #faf2ee;
+  --cs-surface-container: #f4ece8;
+  --cs-surface-container-high: #eee7e3;
+  --cs-surface-container-highest: #e9e1dd;
+  --cs-surface-variant: #e9e1dd;
+  --cs-surface-tint: #9b4500;
+  --cs-background: #fff8f5;
+
+  --cs-on-surface: #1e1b19;
+  --cs-on-surface-variant: #564338;
+  --cs-on-background: #1e1b19;
+  --cs-inverse-surface: #33302d;
+  --cs-inverse-on-surface: #f7efeb;
+
+  --cs-outline: #897267;
+  --cs-outline-variant: #ddc1b3;
+
+  --cs-primary: #903f00;
+  --cs-on-primary: #ffffff;
+  --cs-primary-container: #b45309;
+  --cs-on-primary-container: #fff1eb;
+  --cs-primary-fixed: #ffdbca;
+  --cs-primary-fixed-dim: #ffb68e;
+  --cs-on-primary-fixed: #331200;
+  --cs-on-primary-fixed-variant: #763300;
+  --cs-inverse-primary: #ffb68e;
+
+  --cs-secondary: #047857;
+  --cs-on-secondary: #ffffff;
+  --cs-secondary-container: #d1fae5;
+  --cs-on-secondary-container: #065f46;
+  --cs-secondary-fixed: #a7f3d0;
+  --cs-secondary-fixed-dim: #34d399;
+
+  --cs-tertiary: #9f1239;
+  --cs-on-tertiary: #ffffff;
+  --cs-tertiary-container: #ffe4e6;
+  --cs-on-tertiary-container: #881337;
+
+  --cs-error: #ba1a1a;
+  --cs-on-error: #ffffff;
+  --cs-error-container: #ffdad6;
+  --cs-on-error-container: #93000a;
+
+  --cs-header-bg: rgba(255, 248, 245, 0.9);
+  --cs-card-border: rgba(28, 25, 23, 0.08);
+  --cs-font-body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --cs-font-headline: "Playfair Display", Georgia, serif;
+  --cs-glow-amber: rgba(217, 119, 6, 0.18);
+}
+
+html.dark {
+  /* Dark Theme: CineScope Cinematic Prestige */
+  --cs-surface: #111318;
+  --cs-surface-dim: #111318;
+  --cs-surface-bright: #37393e;
+  --cs-surface-container-lowest: #0c0e12;
+  --cs-surface-container-low: #1a1c20;
+  --cs-surface-container: #1e2024;
+  --cs-surface-container-high: #282a2e;
+  --cs-surface-container-highest: #333539;
+  --cs-surface-variant: #333539;
+  --cs-surface-tint: #ffb95f;
+  --cs-background: #111318;
+
+  --cs-on-surface: #e2e2e8;
+  --cs-on-surface-variant: #d8c3ad;
+  --cs-on-background: #e2e2e8;
+  --cs-inverse-surface: #e2e2e8;
+  --cs-inverse-on-surface: #2f3035;
+
+  --cs-outline: #a08e7a;
+  --cs-outline-variant: #534434;
+
+  --cs-primary: #ffc174;
+  --cs-on-primary: #472a00;
+  --cs-primary-container: #f59e0b;
+  --cs-on-primary-container: #1c1100;
+  --cs-primary-fixed: #ffddb8;
+  --cs-primary-fixed-dim: #ffb95f;
+  --cs-on-primary-fixed: #2a1700;
+  --cs-on-primary-fixed-variant: #653e00;
+  --cs-inverse-primary: #855300;
+
+  --cs-secondary: #4edea3;
+  --cs-on-secondary: #003824;
+  --cs-secondary-container: #00a572;
+  --cs-on-secondary-container: #00311f;
+  --cs-secondary-fixed: #6ffbbe;
+  --cs-secondary-fixed-dim: #4edea3;
+
+  --cs-tertiary: #ffbbbe;
+  --cs-on-tertiary: #68001a;
+  --cs-tertiary-container: #ff9198;
+  --cs-on-tertiary-container: #8c0026;
+
+  --cs-error: #ffb4ab;
+  --cs-on-error: #690005;
+  --cs-error-container: #93000a;
+  --cs-on-error-container: #ffdad6;
+
+  --cs-header-bg: rgba(10, 12, 16, 0.86);
+  --cs-card-border: rgba(255, 255, 255, 0.06);
+  --cs-font-body: "Hanken Grotesk", system-ui, -apple-system, sans-serif;
+  --cs-font-headline: "Playfair Display", Georgia, serif;
+  --cs-glow-amber: rgba(245, 158, 11, 0.2);
+}
+
+@theme {
+  --color-surface: var(--cs-surface);
+  --color-surface-dim: var(--cs-surface-dim);
+  --color-surface-bright: var(--cs-surface-bright);
+  --color-surface-container-lowest: var(--cs-surface-container-lowest);
+  --color-surface-container-low: var(--cs-surface-container-low);
+  --color-surface-container: var(--cs-surface-container);
+  --color-surface-container-high: var(--cs-surface-container-high);
+  --color-surface-container-highest: var(--cs-surface-container-highest);
+  --color-surface-variant: var(--cs-surface-variant);
+  --color-surface-tint: var(--cs-surface-tint);
+  --color-background: var(--cs-background);
+
+  --color-on-surface: var(--cs-on-surface);
+  --color-on-surface-variant: var(--cs-on-surface-variant);
+  --color-on-background: var(--cs-on-background);
+  --color-inverse-surface: var(--cs-inverse-surface);
+  --color-inverse-on-surface: var(--cs-inverse-on-surface);
+
+  --color-outline: var(--cs-outline);
+  --color-outline-variant: var(--cs-outline-variant);
+
+  --color-primary: var(--cs-primary);
+  --color-on-primary: var(--cs-on-primary);
+  --color-primary-container: var(--cs-primary-container);
+  --color-on-primary-container: var(--cs-on-primary-container);
+  --color-primary-fixed: var(--cs-primary-fixed);
+  --color-primary-fixed-dim: var(--cs-primary-fixed-dim);
+  --color-on-primary-fixed: var(--cs-on-primary-fixed);
+  --color-on-primary-fixed-variant: var(--cs-on-primary-fixed-variant);
+  --color-inverse-primary: var(--cs-inverse-primary);
+
+  --color-secondary: var(--cs-secondary);
+  --color-on-secondary: var(--cs-on-secondary);
+  --color-secondary-container: var(--cs-secondary-container);
+  --color-on-secondary-container: var(--cs-on-secondary-container);
+  --color-secondary-fixed: var(--cs-secondary-fixed);
+  --color-secondary-fixed-dim: var(--cs-secondary-fixed-dim);
+
+  --color-tertiary: var(--cs-tertiary);
+  --color-on-tertiary: var(--cs-on-tertiary);
+  --color-tertiary-container: var(--cs-tertiary-container);
+  --color-on-tertiary-container: var(--cs-on-tertiary-container);
+
+  --color-error: var(--cs-error);
+  --color-on-error: var(--cs-on-error);
+  --color-error-container: var(--cs-error-container);
+  --color-on-error-container: var(--cs-on-error-container);
+
+  --font-headline: var(--cs-font-headline);
+  --font-body: var(--cs-font-body);
+}
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--cs-background);
+    color: var(--cs-on-surface);
+    font-family: var(--cs-font-body);
+    overscroll-behavior-y: none;
+  }
+
+  h1, h2, h3, .font-serif-display {
+    font-family: var(--cs-font-headline);
+  }
+}
+
+.cinescope-header {
+  background-color: var(--cs-header-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.cinescope-btn-lift {
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter 0.25s ease;
+}
+
+.cinescope-btn-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px -4px rgba(0, 0, 0, 0.35), 0 0 20px 2px var(--cs-glow-amber);
+  filter: brightness(1.04);
+}
+
+.poster-zoom-container {
+  overflow: hidden;
+  position: relative;
+}
+
+.poster-zoom-container img {
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
+
+.poster-zoom-container:hover img {
+  transform: scale(1.05);
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--cs-surface-container) 25%,
+    var(--cs-surface-container-high) 50%,
+    var(--cs-surface-container) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s infinite linear;
+}
+

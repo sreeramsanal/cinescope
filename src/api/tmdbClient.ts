@@ -22,8 +22,46 @@ interface CacheEntry<T> {
 }
 
 const DEFAULT_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const MAX_CONCURRENT_REQUESTS = 8;
 const responseCache = new Map<string, CacheEntry<unknown>>();
 const inFlightRequests = new Map<string, Promise<unknown>>();
+
+let activeRequests = 0;
+const waitQueue: Array<() => void> = [];
+
+async function acquireSlot(signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+  if (activeRequests < MAX_CONCURRENT_REQUESTS) {
+    activeRequests++;
+    return;
+  }
+  await new Promise<void>((resolve, reject) => {
+    const onAbort = () => {
+      const idx = waitQueue.indexOf(wake);
+      if (idx !== -1) waitQueue.splice(idx, 1);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    const wake = () => {
+      signal?.removeEventListener('abort', onAbort);
+      activeRequests++;
+      resolve();
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    waitQueue.push(wake);
+  });
+}
+
+function releaseSlot(): void {
+  activeRequests = Math.max(0, activeRequests - 1);
+  const next = waitQueue.shift();
+  if (next) next();
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export function getTmdbToken(): string {
   const token = import.meta.env.VITE_TMDB_READ_ACCESS_TOKEN;
@@ -44,6 +82,8 @@ export interface TmdbRequestOptions {
   signal?: AbortSignal;
   ttlMs?: number;
   skipCache?: boolean;
+  /** When true, aborts the underlying HTTP request immediately if signal aborts (ideal for typeahead search). */
+  abortable?: boolean;
 }
 
 function buildUrl(
@@ -66,6 +106,27 @@ function buildUrl(
   return url.toString();
 }
 
+function raceWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) {
+    return Promise.reject(new DOMException('Aborted', 'AbortError'));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new DOMException('Aborted', 'AbortError'));
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (val) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(val);
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      }
+    );
+  });
+}
+
 export async function tmdbGet<T>(
   endpoint: string,
   options: TmdbRequestOptions = {}
@@ -79,6 +140,10 @@ export async function tmdbGet<T>(
     );
   }
 
+  if (options.signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+
   const url = buildUrl(endpoint, options.params);
   const ttlMs = options.ttlMs ?? DEFAULT_CACHE_TTL_MS;
 
@@ -90,87 +155,108 @@ export async function tmdbGet<T>(
     if (cached) {
       responseCache.delete(url);
     }
-  }
 
-  // Only share in-flight requests if no custom signal or if signal isn't already aborted
-  if (!options.signal && !options.skipCache) {
     const pending = inFlightRequests.get(url);
     if (pending) {
-      return (await pending) as T;
+      return raceWithAbort(pending as Promise<T>, options.signal);
     }
   }
 
+  const fetchSignal = options.abortable ? options.signal : undefined;
+
   const execute = async (): Promise<T> => {
-    let response: Response;
-    try {
-      response = await fetch(url, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          accept: 'application/json',
-        },
-        signal: options.signal,
-      });
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        throw err;
-      }
-      throw new TmdbApiError(
-        'Unable to reach TMDb servers. Please check your internet connection and retry.',
-        0,
-        'NETWORK'
-      );
-    }
+    const maxAttempts = 3;
 
-    if (!response.ok) {
-      let statusMessage = `TMDb request failed (${response.status})`;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      await acquireSlot(fetchSignal);
+      let response: Response;
       try {
-        const errBody = (await response.json()) as { status_message?: string };
-        if (errBody?.status_message) {
-          statusMessage = errBody.status_message;
+        response = await fetch(url, {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            accept: 'application/json',
+          },
+          signal: fetchSignal,
+        });
+      } catch (err) {
+        releaseSlot();
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          throw err;
         }
-      } catch {
-        // ignore non-json error body
-      }
-
-      if (response.status === 401 || response.status === 403) {
+        if (attempt < maxAttempts - 1) {
+          await delay(250 * (attempt + 1));
+          continue;
+        }
         throw new TmdbApiError(
-          'Invalid or expired TMDb Read Access Token. Verify VITE_TMDB_READ_ACCESS_TOKEN.',
-          response.status,
-          'UNAUTHORIZED'
+          'Unable to reach TMDb servers. Please check your internet connection and retry.',
+          0,
+          'NETWORK'
         );
       }
-      if (response.status === 404) {
-        throw new TmdbApiError('Requested film or archive resource was not found on TMDb.', 404, 'NOT_FOUND');
+
+      if (response.status === 429 && attempt < maxAttempts - 1) {
+        releaseSlot();
+        const retryAfter = Number(response.headers.get('Retry-After'));
+        const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 500 * (attempt + 1);
+        await delay(Math.min(waitMs, 2500));
+        continue;
       }
-      if (response.status === 429) {
-        throw new TmdbApiError(
-          'TMDb rate limit reached. Please wait a moment and try again.',
-          429,
-          'RATE_LIMITED'
-        );
+
+      if (!response.ok) {
+        let statusMessage = `TMDb request failed (${response.status})`;
+        try {
+          const errBody = (await response.json()) as { status_message?: string };
+          if (errBody?.status_message) {
+            statusMessage = errBody.status_message;
+          }
+        } catch {
+          // ignore non-json error body
+        }
+        releaseSlot();
+
+        if (response.status === 401 || response.status === 403) {
+          throw new TmdbApiError(
+            'Invalid or expired TMDb Read Access Token. Verify VITE_TMDB_READ_ACCESS_TOKEN.',
+            response.status,
+            'UNAUTHORIZED'
+          );
+        }
+        if (response.status === 404) {
+          throw new TmdbApiError('Requested film or archive resource was not found on TMDb.', 404, 'NOT_FOUND');
+        }
+        if (response.status === 429) {
+          throw new TmdbApiError(
+            'TMDb rate limit reached. Please wait a moment and try again.',
+            429,
+            'RATE_LIMITED'
+          );
+        }
+        throw new TmdbApiError(statusMessage, response.status, 'API_ERROR');
       }
-      throw new TmdbApiError(statusMessage, response.status, 'API_ERROR');
+
+      const data = (await response.json()) as T;
+      releaseSlot();
+
+      if (!options.skipCache) {
+        responseCache.set(url, {
+          data,
+          expiresAt: Date.now() + ttlMs,
+        });
+      }
+      return data;
     }
 
-    const data = (await response.json()) as T;
-    if (!options.skipCache) {
-      responseCache.set(url, {
-        data,
-        expiresAt: Date.now() + ttlMs,
-      });
-    }
-    return data;
+    throw new TmdbApiError('Unable to reach TMDb servers.', 0, 'NETWORK');
   };
 
-  if (!options.signal && !options.skipCache) {
-    const promise = execute().finally(() => {
+  if (!options.skipCache && !options.abortable) {
+    const sharedPromise = execute().finally(() => {
       inFlightRequests.delete(url);
     });
-    inFlightRequests.set(url, promise);
-    return promise;
+    inFlightRequests.set(url, sharedPromise);
+    return raceWithAbort(sharedPromise, options.signal);
   }
 
   return execute();
 }
-

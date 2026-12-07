@@ -82,7 +82,7 @@ export const HomePage: React.FC = () => {
           ? preferences.preferredGenres.join('|')
           : undefined;
 
-      Promise.all([
+      Promise.allSettled([
         getTrendingMovies('week', 1, signal),
         discoverMovies(
           { with_original_language: 'ml', origin_country: 'IN', sort_by: 'popularity.desc', page: 1 },
@@ -123,49 +123,66 @@ export const HomePage: React.FC = () => {
         ),
         getMovieGenres(signal),
       ])
-        .then(
-          ([
-            trendingRes,
-            mlRes,
-            taRes,
-            teRes,
-            hiRes,
-            knRes,
-            hollywoodRes,
-            topRatedRes,
-            upcomingRes,
-            recommendedRes,
-            genresList,
-          ]) => {
-            const usedIds = new Set<number>();
+        .then((settled) => {
+          if (signal.aborted) return;
 
-            const trending = selectDistinctMovies(trendingRes.results, usedIds, 14, blockedIdsSet);
-            const ml = selectDistinctMovies(mlRes.results, usedIds, 12, blockedIdsSet);
-            const ta = selectDistinctMovies(taRes.results, usedIds, 12, blockedIdsSet);
-            const te = selectDistinctMovies(teRes.results, usedIds, 12, blockedIdsSet);
-            const hi = selectDistinctMovies(hiRes.results, usedIds, 12, blockedIdsSet);
-            const kn = selectDistinctMovies(knRes.results, usedIds, 12, blockedIdsSet);
-            const hollywood = selectDistinctMovies(hollywoodRes.results, usedIds, 12, blockedIdsSet);
-            const topRated = selectDistinctMovies(topRatedRes.results, usedIds, 12, blockedIdsSet);
-            const upcoming = selectDistinctMovies(upcomingRes.results, usedIds, 12, blockedIdsSet);
-            const recommended = selectDistinctMovies(recommendedRes.results, usedIds, 12, blockedIdsSet);
-
-            setFeed({
-              trending,
-              ml,
-              ta,
-              te,
-              hi,
-              kn,
-              hollywood,
-              topRated,
-              upcoming,
-              recommended,
-              genres: genresList,
-            });
+          const allRejected = settled.every((r) => r.status === 'rejected');
+          if (allRejected) {
+            const firstErr = (settled[0] as PromiseRejectedResult).reason;
+            if (firstErr instanceof DOMException && firstErr.name === 'AbortError') return;
+            setError(
+              firstErr instanceof Error ? firstErr.message : 'Unable to load CineScope feed.'
+            );
             setLoading(false);
+            return;
           }
-        )
+
+          const val = <T,>(idx: number, fallback: T): T => {
+            const r = settled[idx];
+            return r && r.status === 'fulfilled' ? (r.value as T) : fallback;
+          };
+
+          const emptyPage = { page: 1, results: [] as MovieSummary[], total_pages: 1, total_results: 0 };
+          const trendingRes = val(0, emptyPage);
+          const mlRes = val(1, emptyPage);
+          const taRes = val(2, emptyPage);
+          const teRes = val(3, emptyPage);
+          const hiRes = val(4, emptyPage);
+          const knRes = val(5, emptyPage);
+          const hollywoodRes = val(6, emptyPage);
+          const topRatedRes = val(7, emptyPage);
+          const upcomingRes = val(8, emptyPage);
+          const recommendedRes = val(9, emptyPage);
+          const genresList = val<Genre[]>(10, []);
+
+          const usedIds = new Set<number>();
+
+          const trending = selectDistinctMovies(trendingRes.results, usedIds, 14, blockedIdsSet);
+          const ml = selectDistinctMovies(mlRes.results, usedIds, 12, blockedIdsSet);
+          const ta = selectDistinctMovies(taRes.results, usedIds, 12, blockedIdsSet);
+          const te = selectDistinctMovies(teRes.results, usedIds, 12, blockedIdsSet);
+          const hi = selectDistinctMovies(hiRes.results, usedIds, 12, blockedIdsSet);
+          const kn = selectDistinctMovies(knRes.results, usedIds, 12, blockedIdsSet);
+          const hollywood = selectDistinctMovies(hollywoodRes.results, usedIds, 12, blockedIdsSet);
+          const topRated = selectDistinctMovies(topRatedRes.results, usedIds, 12, blockedIdsSet);
+          const upcoming = selectDistinctMovies(upcomingRes.results, usedIds, 12, blockedIdsSet);
+          const recommended = selectDistinctMovies(recommendedRes.results, usedIds, 12, blockedIdsSet);
+
+          setFeed({
+            trending,
+            ml,
+            ta,
+            te,
+            hi,
+            kn,
+            hollywood,
+            topRated,
+            upcoming,
+            recommended,
+            genres: genresList,
+          });
+          setLoading(false);
+        })
         .catch((err: unknown) => {
           if (err instanceof DOMException && err.name === 'AbortError') return;
           setError(err instanceof Error ? err.message : 'Unable to load CineScope feed.');

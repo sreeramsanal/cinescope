@@ -89,7 +89,7 @@ export const IndianCinemaPage: React.FC = () => {
         ? { origin_country: 'IN' }
         : { with_original_language: activeTab, origin_country: 'IN' };
 
-    Promise.all([
+    Promise.allSettled([
       discoverMovies(
         { ...baseLangParams, sort_by: 'popularity.desc', release_date_gte: sixMonthsAgo, release_date_lte: today },
         controller.signal
@@ -117,14 +117,29 @@ export const IndianCinemaPage: React.FC = () => {
         controller.signal
       ),
     ])
-      .then(([trendingRes, popularRes, topRes, latestRes, upcomingRes, genreRes]) => {
+      .then((settled) => {
+        if (controller.signal.aborted) return;
+        const allRejected = settled.every((r) => r.status === 'rejected');
+        if (allRejected) {
+          const firstErr = (settled[0] as PromiseRejectedResult).reason;
+          if (firstErr instanceof DOMException && firstErr.name === 'AbortError') return;
+          setError(
+            firstErr instanceof Error ? firstErr.message : 'Unable to load Indian Cinema feed.'
+          );
+          setSectionsLoading(false);
+          return;
+        }
+        const getList = (idx: number) => {
+          const r = settled[idx];
+          return r && r.status === 'fulfilled' ? r.value.results : [];
+        };
         setSections({
-          trending: filterSafeMovies(trendingRes.results, blockedIdsSet),
-          popular: filterSafeMovies(popularRes.results, blockedIdsSet),
-          topRated: filterSafeMovies(topRes.results, blockedIdsSet),
-          latest: filterSafeMovies(latestRes.results, blockedIdsSet),
-          upcoming: filterSafeMovies(upcomingRes.results, blockedIdsSet),
-          genrePicks: filterSafeMovies(genreRes.results, blockedIdsSet),
+          trending: filterSafeMovies(getList(0), blockedIdsSet),
+          popular: filterSafeMovies(getList(1), blockedIdsSet),
+          topRated: filterSafeMovies(getList(2), blockedIdsSet),
+          latest: filterSafeMovies(getList(3), blockedIdsSet),
+          upcoming: filterSafeMovies(getList(4), blockedIdsSet),
+          genrePicks: filterSafeMovies(getList(5), blockedIdsSet),
         });
         setSectionsLoading(false);
       })

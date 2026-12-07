@@ -37,7 +37,7 @@ export const HollywoodPage: React.FC = () => {
     const sixMonthsAgo = new Date(Date.now() - 180 * 86400_000).toISOString().slice(0, 10);
 
     // Note: prioritize English-language cinema (with_original_language=en) without mandating US production country
-    Promise.all([
+    Promise.allSettled([
       discoverMovies(
         {
           with_original_language: 'en',
@@ -62,11 +62,30 @@ export const HollywoodPage: React.FC = () => {
       ),
       getMovieGenres(controller.signal),
     ])
-      .then(([trendRes, popRes, topRes, upRes, genresRes]) => {
-        setTrending(filterSafeMovies(trendRes.results, blockedIdsSet));
-        setPopular(filterSafeMovies(popRes.results, blockedIdsSet));
-        setTopRated(filterSafeMovies(topRes.results, blockedIdsSet));
-        setUpcoming(filterSafeMovies(upRes.results, blockedIdsSet));
+      .then((settled) => {
+        if (controller.signal.aborted) return;
+        const allRejected = settled.every((r) => r.status === 'rejected');
+        if (allRejected) {
+          const firstErr = (settled[0] as PromiseRejectedResult).reason;
+          if (firstErr instanceof DOMException && firstErr.name === 'AbortError') return;
+          setError(
+            firstErr instanceof Error ? firstErr.message : 'Unable to load Hollywood cinema.'
+          );
+          setLoading(false);
+          return;
+        }
+        const getList = (idx: number) => {
+          const r = settled[idx];
+          return r && r.status === 'fulfilled'
+            ? (r.value as { results: MovieSummary[] }).results
+            : [];
+        };
+        const genresRes =
+          settled[4]?.status === 'fulfilled' ? (settled[4].value as Genre[]) : [];
+        setTrending(filterSafeMovies(getList(0), blockedIdsSet));
+        setPopular(filterSafeMovies(getList(1), blockedIdsSet));
+        setTopRated(filterSafeMovies(getList(2), blockedIdsSet));
+        setUpcoming(filterSafeMovies(getList(3), blockedIdsSet));
         setGenres(genresRes);
         setLoading(false);
       })

@@ -179,6 +179,7 @@ export async function searchMovies(
     },
     signal,
     ttlMs: 2 * 60 * 1000,
+    abortable: true,
   });
   return filterPaginatedMovies(res, signal);
 }
@@ -206,7 +207,10 @@ export async function discoverMovies(
     },
     signal,
   });
-  return filterPaginatedMovies(res, signal);
+  return {
+    ...res,
+    results: filterSafeMovies(res.results),
+  };
 }
 
 export async function getMovieGenres(signal?: AbortSignal): Promise<Genre[]> {
